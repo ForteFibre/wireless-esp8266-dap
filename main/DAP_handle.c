@@ -11,6 +11,7 @@
  *
  */
 
+#include "main/status.h"
 #include <stdint.h>
 #include <string.h>
 
@@ -199,6 +200,7 @@ void DAP_Thread(void *argument)
             }
 
             ulTaskNotifyTake(pdFALSE, portMAX_DELAY); // wait event
+            status_note_swd_activity();
 
 
             if (dap_dataIN_handle == NULL || dap_dataOUT_handle == NULL) {

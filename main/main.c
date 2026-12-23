@@ -18,6 +18,9 @@
 #include "main/uart_bridge.h"
 #include "main/timer.h"
 #include "main/wifi_configuration.h"
+#ifdef CONFIG_IDF_TARGET_ESP32S3
+#include "main/display.h"
+#endif
 #include "main/wifi_handle.h"
 
 #include "components/corsacOTA/src/corsacOTA.h"
@@ -99,6 +102,9 @@ void app_main() {
     // }
 
     ESP_ERROR_CHECK(nvs_flash_init());
+#ifdef CONFIG_IDF_TARGET_ESP32S3
+    display_init();
+#endif
 
 #if (USE_UART_BRIDGE == 1)
     uart_bridge_init();

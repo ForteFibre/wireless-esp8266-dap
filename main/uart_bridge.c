@@ -23,6 +23,7 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
  * @copyright Copyright (c) 2021
  *
  */
+#include "main/status.h"
 #include "sdkconfig.h"
 
 #include <string.h>
@@ -117,6 +118,7 @@ void uart_bridge_close() {
 static void uart_bridge_reset() {
     uart_netconn = NULL;
     is_conn_valid = false;
+    status_set_uart_client(false);
 }
 
 static int num_digits(int n) {
@@ -248,8 +250,17 @@ void uart_bridge_task(void *arg) {
                 ESP_ERROR_CHECK(uart_get_buffered_data_len(UART_BRIDGE_RX, &uart_buf_len));
                 uart_buf_len = uart_buf_len > UART_BUF_SIZE ? UART_BUF_SIZE : uart_buf_len;
                 uart_buf_len = uart_read_bytes(UART_BRIDGE_RX, uart_read_buffer, uart_buf_len, pdMS_TO_TICKS(5));
+                status_note_uart_rx(uart_read_buffer, uart_buf_len);
                 // then send data
                 netconn_write(uart_netconn, uart_read_buffer, uart_buf_len, NETCONN_COPY);
+            } else {
+                // No client: still drain the UART so the screen shows the target.
+                ESP_ERROR_CHECK(uart_get_buffered_data_len(UART_BRIDGE_RX, &uart_buf_len));
+                uart_buf_len = uart_buf_len > UART_BUF_SIZE ? UART_BUF_SIZE : uart_buf_len;
+                if (uart_buf_len > 0) {
+                    uart_buf_len = uart_read_bytes(UART_BRIDGE_RX, uart_read_buffer, uart_buf_len, pdMS_TO_TICKS(5));
+                    status_note_uart_rx(uart_read_buffer, uart_buf_len);
+                }
             }
         } else if (events.type == NETCONN_EVT_WIFI_DISCONNECTED) { // WIFI disconnected
             if (is_conn_valid) {
@@ -277,6 +288,7 @@ void uart_bridge_task(void *arg) {
 
             uart_netconn = nc_in;
             is_conn_valid = true;
+            status_set_uart_client(true);
             is_first_time_recv = true;
         } else if (events.nc->state != NETCONN_LISTEN) {
             // if (events.nc && events.nc->pcb.tcp)
@@ -287,6 +299,7 @@ void uart_bridge_task(void *arg) {
             ESP_ERROR_CHECK(uart_get_buffered_data_len(UART_BRIDGE_RX, &uart_buf_len));
             uart_buf_len = uart_buf_len > UART_BUF_SIZE ? UART_BUF_SIZE : uart_buf_len;
             uart_buf_len = uart_read_bytes(UART_BRIDGE_RX, uart_read_buffer, uart_buf_len, pdMS_TO_TICKS(5));
+            status_note_uart_rx(uart_read_buffer, uart_buf_len);
             // then send data
             netconn_write(events.nc, uart_read_buffer, uart_buf_len, NETCONN_COPY);
 

@@ -8,3 +8,4 @@ managed_components/
 .cache/
 main/wifi_secrets.h
 build-s3/
+managed_components/

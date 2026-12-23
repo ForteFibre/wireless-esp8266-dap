@@ -7,6 +7,7 @@
  * @copyright Copyright (c) 2020
  *
  */
+#include "main/status.h"
 #include <string.h>
 #include <stdint.h>
 #include <sys/param.h>
@@ -116,6 +117,7 @@ void tcp_server_task(void *pvParameters)
             setsockopt(kSock, SOL_SOCKET, SO_KEEPALIVE, (void *)&on, sizeof(on));
             setsockopt(kSock, IPPROTO_TCP, TCP_NODELAY, (void *)&on, sizeof(on));
             os_printf("Socket accepted\r\n");
+            status_set_dap_client(true);
 
             // Read header
             sz = 4;
@@ -152,6 +154,7 @@ cleanup:
             if (kSock != -1)
             {
                 os_printf("Shutting down socket and restarting...\r\n");
+                status_set_dap_client(false);
                 //shutdown(kSock, 0);
                 close(kSock);
 
