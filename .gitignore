@@ -6,3 +6,5 @@ sdkconfig
 sdkconfig.old
 managed_components/
 .cache/
+main/wifi_secrets.h
+build-s3/

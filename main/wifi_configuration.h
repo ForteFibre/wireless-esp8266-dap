@@ -17,13 +17,16 @@ static struct {
     const char *ssid;
     const char *password;
 } wifi_list[] __attribute__((unused)) = {
-    {.ssid = "OTA", .password = "12345678"},
+// The access points are kept out of git: copy main/wifi_secrets.h.example to
+// main/wifi_secrets.h and list them there as WIFI_SECRETS_LIST entries.
+#if __has_include("main/wifi_secrets.h")
+#include "main/wifi_secrets.h"
+    WIFI_SECRETS_LIST
+#endif
     {.ssid = "DAP", .password = "12345678"},
-    // Add your WAP like this:
-    // {.ssid = "your ssid", .password = "your password"},
 };
 
-#define WIFI_COUNTRY_CODE   "CN"
+#define WIFI_COUNTRY_CODE   "JP"
 
 #define WIFI_LIST_SIZE (sizeof(wifi_list) / sizeof(wifi_list[0]))
 
@@ -40,9 +43,9 @@ static struct {
 #define DAP_IP_NETMASK 255, 255, 255, 0
 //
 
-#define USE_UART_BRIDGE      0
+#define USE_UART_BRIDGE      1
 #define UART_BRIDGE_PORT     1234
-#define UART_BRIDGE_BAUDRATE 74880
+#define UART_BRIDGE_BAUDRATE 115200
 //
 
 // DO NOT CHANGE

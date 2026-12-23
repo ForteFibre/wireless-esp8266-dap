@@ -18,6 +18,8 @@
 #include "components/DAP/include/cmsis_compiler.h"
 #include "components/DAP/include/spi_switch.h"
 #include "components/DAP/include/gpio_common.h"
+#include "components/DAP/config/DAP_config.h"
+#include "esp_rom_gpio.h"
 
 #ifndef CONFIG_IDF_TARGET_ESP8266
     #include "hal/spi_ll.h"
@@ -378,22 +380,24 @@ void DAP_SPI_Init()
 
     // In esp32, the driving of GPIO should be stopped,
     // otherwise there will be issue in the spi
-    gpio_ll_set_level(&GPIO, GPIO_NUM_12, 0);
-    gpio_ll_set_level(&GPIO, GPIO_NUM_11, 0);
+    gpio_ll_set_level(&GPIO, PIN_SWCLK, 0);
+    gpio_ll_set_level(&GPIO, PIN_SWDIO_MOSI, 0);
 
-    // We will use IO_MUX to get the maximum speed.
-    gpio_ll_set_input_signal_from(&GPIO, FSPICLK_IN_IDX, false);
-    gpio_ll_input_enable(&GPIO, GPIO_NUM_12); // SCLK
-    gpio_ll_set_output_enable_ctrl(&GPIO, GPIO_NUM_12, true, false);
-    gpio_ll_func_sel(&GPIO, GPIO_NUM_12, FUNC_GPIO12_FSPICLK);
+    // The IO_MUX pins of FSPICLK/FSPID (G12/G11) are not reachable on the
+    // StickS3, so the signals go through the GPIO matrix to the pins of
+    // DAP_config.h. The matrix adds a few ns; SWD runs far below its limit.
+    gpio_ll_func_sel(&GPIO, PIN_SWCLK, PIN_FUNC_GPIO);
+    gpio_ll_input_enable(&GPIO, PIN_SWCLK); // SCLK
+    esp_rom_gpio_connect_out_signal(PIN_SWCLK, FSPICLK_OUT_IDX, false, false);
 
-    gpio_ll_set_input_signal_from(&GPIO, FSPID_IN_IDX, false);
-    gpio_ll_input_enable(&GPIO, GPIO_NUM_11); // MOSI
-    gpio_ll_set_output_enable_ctrl(&GPIO, GPIO_NUM_11, true, false);
-    gpio_ll_func_sel(&GPIO, GPIO_NUM_11, FUNC_GPIO11_FSPID);
+    gpio_ll_func_sel(&GPIO, PIN_SWDIO_MOSI, PIN_FUNC_GPIO);
+    gpio_ll_input_enable(&GPIO, PIN_SWDIO_MOSI); // MOSI
+    esp_rom_gpio_connect_out_signal(PIN_SWDIO_MOSI, FSPID_OUT_IDX, false, false);
+    esp_rom_gpio_connect_in_signal(PIN_SWDIO_MOSI, FSPID_IN_IDX, false);
 
-    GPIO.func_out_sel_cfg[GPIO_NUM_11].oen_sel = 0;
-    GPIO.func_out_sel_cfg[GPIO_NUM_12].oen_sel = 0;
+    // The SPI peripheral drives the output enable (half duplex on SWDIO).
+    GPIO.func_out_sel_cfg[PIN_SWDIO_MOSI].oen_sel = 0;
+    GPIO.func_out_sel_cfg[PIN_SWCLK].oen_sel = 0;
 
     // Not using DMA
     DAP_SPI.user.usr_conf_nxt = 0;
@@ -535,23 +539,23 @@ __FORCEINLINE void DAP_SPI_Deinit()
 #elif defined CONFIG_IDF_TARGET_ESP32S3
 __FORCEINLINE void DAP_SPI_Deinit()
 {
-    gpio_ll_func_sel(&GPIO, GPIO_NUM_12, PIN_FUNC_GPIO);
-    gpio_ll_func_sel(&GPIO, GPIO_NUM_11, PIN_FUNC_GPIO); // MOSI
+    gpio_ll_func_sel(&GPIO, PIN_SWCLK, PIN_FUNC_GPIO);
+    gpio_ll_func_sel(&GPIO, PIN_SWDIO_MOSI, PIN_FUNC_GPIO); // MOSI
 
     // SWCLK output
-    GPIO.func_out_sel_cfg[GPIO_NUM_12].func_sel = CORE1_GPIO_OUT1_IDX;
-    GPIO.func_out_sel_cfg[GPIO_NUM_12].oen_sel = 1;
-    gpio_ll_output_enable(&GPIO, GPIO_NUM_12);
+    GPIO.func_out_sel_cfg[PIN_SWCLK].func_sel = CORE1_GPIO_OUT1_IDX;
+    GPIO.func_out_sel_cfg[PIN_SWCLK].oen_sel = 1;
+    gpio_ll_output_enable(&GPIO, PIN_SWCLK);
 
     // SWDIO outout
-    GPIO.func_out_sel_cfg[GPIO_NUM_11].func_sel = CORE1_GPIO_OUT0_IDX;
-    GPIO.func_out_sel_cfg[GPIO_NUM_11].oen_sel = 1;
-    gpio_ll_output_enable(&GPIO, GPIO_NUM_11);
+    GPIO.func_out_sel_cfg[PIN_SWDIO_MOSI].func_sel = CORE1_GPIO_OUT0_IDX;
+    GPIO.func_out_sel_cfg[PIN_SWDIO_MOSI].oen_sel = 1;
+    gpio_ll_output_enable(&GPIO, PIN_SWDIO_MOSI);
 
     // SWDIO input
     GPIO.func_in_sel_cfg[CORE1_GPIO_IN0_IDX].sig_in_sel = 1;
-    GPIO.func_in_sel_cfg[CORE1_GPIO_IN0_IDX].func_sel = GPIO_NUM_11;
-    gpio_ll_input_enable(&GPIO, GPIO_NUM_11);
+    GPIO.func_in_sel_cfg[CORE1_GPIO_IN0_IDX].func_sel = PIN_SWDIO_MOSI;
+    gpio_ll_input_enable(&GPIO, PIN_SWDIO_MOSI);
 }
 #endif
 
@@ -602,7 +606,8 @@ __FORCEINLINE void DAP_SPI_Release()
  */
 __FORCEINLINE void DAP_SPI_Acquire()
 {
-    gpio_ll_func_sel(&GPIO, GPIO_NUM_12, FUNC_GPIO12_FSPICLK);
+    GPIO.func_out_sel_cfg[PIN_SWCLK].func_sel = FSPICLK_OUT_IDX;
+    GPIO.func_out_sel_cfg[PIN_SWCLK].oen_sel = 0;
 }
 
 
@@ -612,6 +617,7 @@ __FORCEINLINE void DAP_SPI_Acquire()
  */
 __FORCEINLINE void DAP_SPI_Release()
 {
-    gpio_ll_func_sel(&GPIO, GPIO_NUM_12, FUNC_GPIO12_GPIO12);
+    GPIO.func_out_sel_cfg[PIN_SWCLK].func_sel = CORE1_GPIO_OUT1_IDX;
+    GPIO.func_out_sel_cfg[PIN_SWCLK].oen_sel = 1;
 }
 #endif
