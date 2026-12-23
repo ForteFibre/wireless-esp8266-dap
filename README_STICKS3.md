@@ -79,14 +79,24 @@ OpenOCD-elaphureLink（https://github.com/windowsair/openocd-elaphurelink/releas
 
 ```ini
 upload_protocol = custom
-upload_command = ${sysenv.HOME}/openocd_el/bin/openocd
-  -f ${sysenv.HOME}/openocd_el/share/openocd/scripts/interface/elaphurelink.cfg
-  -c "cmsis-dap elaphurelink addr dap.local"
-  -c "transport select swd"
-  -f target/stm32g4x.cfg -c "reset_config none" -c "adapter speed 5000"
-  -c "program $SOURCE verify reset exit"
+upload_flags =
+  -f
+  interface/elaphurelink.cfg
+  -c
+  cmsis-dap elaphurelink addr dap.local
+  -c
+  transport select swd
+  -f
+  target/stm32g4x.cfg
+  -c
+  reset_config none
+  -c
+  adapter speed 5000
+upload_command = ${sysenv.HOME}/openocd_el/bin/openocd $UPLOAD_FLAGS -c "program {$SOURCE} verify reset exit 0x08000000"
 monitor_port = socket://dap.local:1234
 ```
+
+`upload_command` は 1 行で書く。PlatformIO は、複数行の値の 1 行目しか実行しない。`$SOURCE` は `.bin` なので、`program` に書き込み先のアドレスが要る。
 
 `pio device monitor` で基板の UART を読める。
 
