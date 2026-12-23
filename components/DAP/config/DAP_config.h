@@ -386,15 +386,17 @@ __STATIC_INLINE uint8_t DAP_GetProductFirmwareVersionString (char *str) {
 #elif defined CONFIG_IDF_TARGET_ESP32S3
   #define PIN_SWDIO _      // SPI MISO
   // M5Stack StickS3: G11/G12 are its buttons and reach no connector, so SWD
-  // goes out on the Grove port (G9 yellow, G10 white) through the GPIO
-  // matrix (spi_switch.c). JTAG is not wired; its pins are parked on free
-  // Hat2-Bus pins so nothing drives the codec (G14) or the PMIC side (G13).
-  #define PIN_SWDIO_MOSI 10 // SPI MOSI, Grove white
-  #define PIN_SWCLK 9       // Grove yellow
+  // goes out on the Hat2-Bus next to the UART (uart_bridge.c), through the
+  // GPIO matrix (spi_switch.c). SWD and the UART use G6, G7, G1 and G8: the pin
+  // facing each of them in the other row is also a GPIO, not a supply.
+  // JTAG is not wired; its pins are parked on pins that nothing uses. G4 is
+  // the Wi-Fi LED output (wifi_handle.c), G13/G14 belong to the PMIC and codec.
+  #define PIN_SWDIO_MOSI 7 // SPI MOSI, Hat2 pin 8
+  #define PIN_SWCLK 6      // Hat2 pin 6
   #define PIN_TDO 5        // device TDO -> Host Data Input, Hat2 pin 2
-  #define PIN_TDI 6        // Hat2 pin 6
-  #define PIN_nTRST 7       // optional, Hat2 pin 8
-  #define PIN_nRESET 8      // Hat2 pin 9; the target harness has no NRST
+  #define PIN_TDI 9        // Grove yellow
+  #define PIN_nTRST 10     // optional, Grove white
+  #define PIN_nRESET 2     // Hat2 pin 14; the target harness has no NRST
 
   #define PIN_LED_CONNECTED _ // won't be used
   #define PIN_LED_RUNNING _ // won't be used
@@ -783,6 +785,11 @@ __STATIC_FORCEINLINE void PIN_SWDIO_OUT_ENABLE(void)
 #elif defined CONFIG_IDF_TARGET_ESP32C3 || defined CONFIG_IDF_TARGET_ESP32C5
   SWDIO_OUT_ENABLE();
 #elif defined CONFIG_IDF_TARGET_ESP32S3
+  // The level comes from the dedicated GPIO, but the output enable comes from
+  // the GPIO register (oen_sel = 1, see DAP_SPI_Deinit). Reading it back makes
+  // sure that the write has landed before the next SWCLK edge.
+  GPIO.enable_w1ts = 0x01 << PIN_SWDIO_MOSI;
+  (void)GPIO.enable;
 #endif
 }
 
@@ -802,6 +809,9 @@ __STATIC_FORCEINLINE void PIN_SWDIO_OUT_DISABLE(void)
 #elif defined CONFIG_IDF_TARGET_ESP32C3 || defined CONFIG_IDF_TARGET_ESP32C5
   SWDIO_OUT_DISABLE();
 #elif defined CONFIG_IDF_TARGET_ESP32S3
+  // Release the line, or the target cannot pull its ACK and read data low.
+  GPIO.enable_w1tc = 0x01 << PIN_SWDIO_MOSI;
+  (void)GPIO.enable;
 #endif
 }
 

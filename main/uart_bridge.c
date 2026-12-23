@@ -72,9 +72,9 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 #elif defined CONFIG_IDF_TARGET_ESP32S3
     #define UART_BRIDGE_TX UART_NUM_1
     #define UART_BRIDGE_RX UART_NUM_1
-    // StickS3: G17/G18 are the audio codec. Hat2-Bus pin 7 (G1) and 14 (G2).
+    // StickS3: G17/G18 are the audio codec. Hat2-Bus pin 7 (G1) and 9 (G8).
     #define UART_BRIDGE_TX_PIN 1
-    #define UART_BRIDGE_RX_PIN 2
+    #define UART_BRIDGE_RX_PIN 8
 #elif defined CONFIG_IDF_TARGET_ESP32C5
     #define UART_BRIDGE_TX UART_NUM_1
     #define UART_BRIDGE_RX UART_NUM_1

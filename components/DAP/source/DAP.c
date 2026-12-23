@@ -430,7 +430,20 @@ static uint32_t DAP_SWJ_Clock(const uint8_t *request, uint8_t *response) {
 
   // Note that the maximum IO frequency of esp8266 is less than 2MHz
 
-  if (clock >= 10000000) {
+#if defined CONFIG_IDF_TARGET_ESP32S3 && !defined CONFIG_USE_SPI_SWD
+  // The transfer without a programmed delay ignores the requested clock: with
+  // the dedicated GPIO, SWCLK stays low for only a few CPU cycles (about 20 MHz)
+  // and an STM32G4 on a cable does not answer. Always use the delay instead; it
+  // bottoms out at one loop for 10 MHz and above.
+  if (clock > 10000000U) {
+    clock = 10000000U;
+  }
+  const uint8_t use_delay = 1U;
+#else
+  const uint8_t use_delay = 0U;
+#endif
+
+  if (!use_delay && clock >= 10000000) {
     if (DAP_Data.debug_port != DAP_PORT_JTAG) {
 #ifdef CONFIG_USE_SPI_SWD
       // clock >= 10MHz -> use 40MHz SPI
@@ -447,7 +460,7 @@ static uint32_t DAP_SWJ_Clock(const uint8_t *request, uint8_t *response) {
     DAP_Data.fast_clock  = 1U;
     DAP_Data.clock_delay = 1U;
 
-  } else if (clock >= 2000000) {
+  } else if (!use_delay && clock >= 2000000) {
     // clock >= 2MHz -> Use GPIO with no program delay
     DAP_SPI_Deinit();
     DAP_Data.fast_clock  = 1U;

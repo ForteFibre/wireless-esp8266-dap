@@ -6,22 +6,25 @@ wireless-esp8266-dap を M5Stack StickS3 で動かすための変更と、使い
 
 | 信号 | StickS3 | 基板の 5 ピン |
 |---|---|---|
-| SWCLK | Grove 黄（G9） | CLK |
-| SWDIO | Grove 白（G10） | DIO |
+| SWCLK | Hat2 6 番（G6） | CLK |
+| SWDIO | Hat2 8 番（G7） | DIO |
 | UART TX（StickS3 → 基板） | Hat2 7 番（G1） | RX |
-| UART RX（基板 → StickS3） | Hat2 14 番（G2） | TX |
-| GND | Grove 黒 | GND |
+| UART RX（基板 → StickS3） | Hat2 9 番（G8） | TX |
+| GND | Hat2 1 番（GND） | GND |
 | 5 V（充電） | Hat2 15 番（5V_IN） | 基板側の 5 V（あれば） |
 
 - Grove の赤（5V）と Hat2 の 3 番（EXT_5V）には何もつながない。M5PM1 の 5 V 昇圧を有効にすると出力になるからである。このファームは昇圧を有効にしない。
+- 信号の 4 本（G1、G6、G7、G8）は Hat2 の 3〜5 列目に集めた。2 列を取り違えても電源のピンには当たらない。左右を逆に挿すと GND の線が 5V_IN に当たるので、挿す前に、Grove の GND と導通する端の穴を 1 番として確かめる。
 - NRST の線は無い。書き込み後のリセットは SYSRESETREQ（ソフトリセット）で行う。
 - UART は 115200 bps、8N1。
 
 ## 変更点（元のファームとの差）
 
-- SWD を G9/G10 に移した。S3 の元の設定は FSPI の IO_MUX 直結で G11/G12 に固定されていたが、StickS3 ではこの 2 本がボタンで、外に出ていない。`components/DAP/source/spi_switch.c` で GPIO マトリクス経由に変えた。
-- JTAG 用のピン（TDO、TDI、nTRST、nRESET）を、Hat2 の G5〜G8 に逃がした。元の G9、G10、G13、G14 は、SWD、電源 IC の側、音声コーデックと重なる。
-- UART を G1/G2、115200 bps にし、UART の TCP 中継（ポート 1234）を有効にした。
+- SWD を G6/G7 に移した。S3 の元の設定は FSPI の IO_MUX 直結で G11/G12 に固定されていたが、StickS3 ではこの 2 本がボタンで、外に出ていない。`components/DAP/source/spi_switch.c` で GPIO マトリクス経由に変えた。
+- JTAG 用のピン（TDO、TDI、nTRST、nRESET）を、使っていない G5、G9、G10、G2 に逃がした。元の G9、G10、G13、G14 のうち、G13 は電源 IC の側、G14 は音声コーデックと重なる。G4 は Wi-Fi の LED の出力なので使わない。
+- SWDIO を、チップが応答する間は入力に切り替えるようにした（`components/DAP/config/DAP_config.h`）。元のコードは S3 の GPIO モードだけこの切り替えが空で、応答を読めない。
+- SWD の速度を、2 MHz 以上でも指定に従わせた（`components/DAP/source/DAP.c`）。元のコードは 2 MHz 以上で待ち時間を入れず、指定によらず約 20 MHz で動くので、G474 が応答しない。
+- UART を G1/G8、115200 bps にし、UART の TCP 中継（ポート 1234）を有効にした。
 - Wi-Fi の接続先を `main/wifi_secrets.h`（git の外）に分けた。
 - 液晶に状態を出す（`main/display.c`、`main/status.c`）。
 
@@ -45,6 +48,13 @@ docker run --rm --device=/dev/ttyACM0 -v $PWD:/project -w /project \
   espressif/idf:v6.1 idf.py -B build-s3 -p /dev/ttyACM0 flash
 ```
 
+- ポートが消えて書き込めないときは、側面の電源ボタンを約 2 秒押し、緑の LED が点滅したら離す。書き込みモードに入る（USB の ID は 303a:1001）。
+- 書き込みモードから書いた後に起動しない（ログが `waiting for download` で止まる）ときは、`build-s3` の中で、esptool に `--after watchdog-reset` を付けて書く。
+
+```sh
+esptool --chip esp32s3 --port /dev/ttyACM0 -b 460800 --after watchdog-reset write-flash @flash_args
+```
+
 ## OpenOCD から使う
 
 OpenOCD-elaphureLink（https://github.com/windowsair/openocd-elaphurelink/releases）を使う。USBIP は要らない。
@@ -53,13 +63,15 @@ OpenOCD-elaphureLink（https://github.com/windowsair/openocd-elaphurelink/releas
 ./bin/openocd \
   -f ./share/openocd/scripts/interface/elaphurelink.cfg \
   -c "cmsis-dap elaphurelink addr dap.local" \
-  -c "transport select swd" -c "adapter speed 10000" \
+  -c "transport select swd" \
   -f target/stm32g4x.cfg \
-  -c "reset_config none" \
+  -c "reset_config none" -c "adapter speed 5000" \
   -c "program build/firmware.elf verify reset exit"
 ```
 
 `dap.local` が引けない環境では、画面の IP を書く。
+
+`adapter speed` は `target/stm32g4x.cfg` より後に書く。このファイルが 2000 に設定するので、前に書くと上書きされる。10000 まで、読み出しで確かめた。応答しない（`No ACK`）ときや線が長いときは、1000 くらいまで下げる。
 
 ## PlatformIO から使う
 
@@ -70,8 +82,8 @@ upload_protocol = custom
 upload_command = ${sysenv.HOME}/openocd_el/bin/openocd
   -f ${sysenv.HOME}/openocd_el/share/openocd/scripts/interface/elaphurelink.cfg
   -c "cmsis-dap elaphurelink addr dap.local"
-  -c "transport select swd" -c "adapter speed 10000"
-  -f target/stm32g4x.cfg -c "reset_config none"
+  -c "transport select swd"
+  -f target/stm32g4x.cfg -c "reset_config none" -c "adapter speed 5000"
   -c "program $SOURCE verify reset exit"
 monitor_port = socket://dap.local:1234
 ```
@@ -80,5 +92,6 @@ monitor_port = socket://dap.local:1234
 
 ## 実機で確かめていないこと
 
-- G9/G10 の GPIO マトリクス経由の SWD で、G474 に書き込めるか。速さが足りないときは `adapter speed` を下げる。
+- PlatformIO の Upload からの書き込み（同じ OpenOCD をコマンドで動かした書き込みは、G474 に約 376 KB を 5 MHz で、消去と照合を含めて約 14 秒だった）。
+- UART。
 - 5V_IN からの充電、電池の電圧の読み、液晶の表示位置と色。
