@@ -11,7 +11,7 @@ wireless-esp8266-dap を M5Stack StickS3 で動かすための変更と、使い
 | UART TX（StickS3 → 基板） | Hat2 7 番（G1） | RX |
 | UART RX（基板 → StickS3） | Hat2 14 番（G2） | TX |
 | GND | Grove 黒 | GND |
-| 5 V（充電） | Hat2 15 番（5V_IN） | 機体の CAN コネクタの 5 V |
+| 5 V（充電） | Hat2 15 番（5V_IN） | 基板側の 5 V（あれば） |
 
 - Grove の赤（5V）と Hat2 の 3 番（EXT_5V）には何もつながない。M5PM1 の 5 V 昇圧を有効にすると出力になるからである。このファームは昇圧を有効にしない。
 - NRST の線は無い。書き込み後のリセットは SYSRESETREQ（ソフトリセット）で行う。
